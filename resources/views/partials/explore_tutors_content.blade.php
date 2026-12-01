@@ -82,6 +82,7 @@
       <div>
         <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom: 12px;">
           <div>
+            @include('partials.tutor_avatar', ['tutor' => $tutor, 'size' => 64])
             <span class="badge badge-primary font-mono">{{ $tutor->tutor_code }}</span>
             <h3 style="margin: 6px 0 2px 0; font-size:1.15rem; color:#1e293b;">{{ $tutor->full_name }}</h3>
             <span style="font-size:0.82rem; color:#64748b;">{{ $tutor->gender }} Tutor</span>

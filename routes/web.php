@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/explore-tutors', [HomeController::class, 'exploreTutors'])->name('explore.tutors');
 Route::get('/tutors/burewala/{slug}', [HomeController::class, 'landingPage'])->name('tutors.landing');
+Route::get('/tutors/photo/{code}', [HomeController::class, 'tutorPhoto'])->where('code', 'T-BW[0-9]+')->name('tutors.photo');
 Route::get('/contract', [HomeController::class, 'contract'])->name('contract');
 Route::get('/privacy', [HomeController::class, 'privacy'])->name('privacy');
 Route::get('/sitemap.xml', [HomeController::class, 'sitemap'])->name('sitemap');
@@ -53,6 +54,8 @@ Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('ad
     Route::get('/tutors', [AdminController::class, 'tutors'])->name('tutors');
     Route::get('/tutors/{id}', [AdminController::class, 'tutorDetail'])->name('tutor_detail');
     Route::post('/tutors/{id}/verify', [AdminController::class, 'verifyTutor'])->name('tutor_verify');
+    Route::get('/tutors/{id}/photo', [AdminController::class, 'tutorPhotoPreview'])->name('tutor_photo');
+    Route::post('/tutors/{id}/photo', [AdminController::class, 'updatePhoto'])->name('tutor_photo_update');
     Route::get('/documents/{id}/download', [AdminController::class, 'downloadDocument'])->name('document_download');
     Route::get('/requests', [AdminController::class, 'requests'])->name('requests');
     Route::get('/requests/{id}', [AdminController::class, 'requestDetail'])->name('request_detail');

@@ -8,6 +8,7 @@ use App\Models\SystemSetting;
 use App\Models\TutorProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class HomeController extends Controller
@@ -24,6 +25,8 @@ class HomeController extends Controller
         'experience',
         'expected_fee_min',
         'expected_fee_max',
+        'photo_path',
+        'show_photo',
         'verification_status',
     ];
 
@@ -96,6 +99,22 @@ class HomeController extends Controller
             ->paginate(12);
 
         return view('tutors_landing', compact('matchedItem', 'tutors', 'areas', 'subjects'));
+    }
+
+    public function tutorPhoto(string $code)
+    {
+        $tutor = TutorProfile::where('tutor_code', $code)
+            ->where('verification_status', VerificationStatus::Approved->value)
+            ->where('show_photo', true)
+            ->whereNotNull('photo_path')
+            ->firstOrFail();
+
+        abort_unless(Storage::disk('local')->exists($tutor->photo_path), 404);
+
+        return Storage::disk('local')->response($tutor->photo_path, null, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'public, max-age=3600',
+        ]);
     }
 
     public function contract()

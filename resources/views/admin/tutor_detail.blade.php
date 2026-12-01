@@ -63,6 +63,45 @@
   </article>
 </div>
 
+<section class="card" style="margin-bottom: 24px;">
+  <h2>Tutor Photo (Admin Managed)</h2>
+  <p class="muted" style="font-size: 0.86rem; margin-bottom: 16px;">
+    Only admins can upload photos. Keep the photo hidden to stop parents from recognising and contacting tutors directly; an initials avatar is shown instead.
+  </p>
+  <form method="POST" action="{{ route('admin.tutor_photo_update', $tutor->id) }}" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start;">
+    @csrf
+    <div>
+      @if($tutor->photo_path)
+        <img src="{{ route('admin.tutor_photo', $tutor->id) }}" alt="Current photo of {{ $tutor->full_name }}" width="120" height="120"
+             style="width:120px; height:120px; border-radius:50%; object-fit:cover; border:2px solid #e0e7ff;">
+      @else
+        @include('partials.tutor_avatar', ['tutor' => $tutor, 'size' => 120])
+      @endif
+    </div>
+    <div style="flex:1; min-width:240px;">
+      <div class="form-group">
+        <label for="tutor-photo">Upload / Replace Photo (JPG, PNG or WebP, max 3 MB)</label>
+        <input id="tutor-photo" type="file" name="photo" accept=".jpg,.jpeg,.png,.webp">
+      </div>
+      <div class="form-group">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input type="checkbox" name="show_photo" value="1" {{ $tutor->show_photo ? 'checked' : '' }}>
+          <span>Show this photo publicly on the tutor directory</span>
+        </label>
+      </div>
+      @if($tutor->photo_path)
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <input type="checkbox" name="remove_photo" value="1">
+            <span>Remove current photo</span>
+          </label>
+        </div>
+      @endif
+      <button type="submit" class="btn btn-primary">Save Photo Settings</button>
+    </div>
+  </form>
+</section>
+
 <section class="card">
   <h2>Private Document Vault ({{ $tutor->documents ? count($tutor->documents) : 0 }} / {{ \App\Http\Controllers\TutorController::MAX_DOCUMENTS_PER_TUTOR }})</h2>
   @if($tutor->documents && count($tutor->documents) > 0)

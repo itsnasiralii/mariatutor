@@ -20,16 +20,28 @@ class TutorProfile extends Model
         'expected_fee_min',
         'expected_fee_max',
         'availability',
+        'photo_path',
+        'show_photo',
         'verification_status',
         'verification_note',
         'approved_at',
     ];
 
+    protected $hidden = [
+        'photo_path',
+    ];
+
     protected $casts = [
+        'show_photo' => 'boolean',
         'approved_at' => 'datetime',
         'expected_fee_min' => 'integer',
         'expected_fee_max' => 'integer',
     ];
+
+    public function getHasPublicPhotoAttribute(): bool
+    {
+        return (bool) $this->show_photo && ! empty($this->photo_path);
+    }
 
     public function user()
     {

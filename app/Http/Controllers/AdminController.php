@@ -10,6 +10,7 @@ use App\Models\TuitionRequest;
 use App\Models\TutorProfile;
 use App\Models\User;
 use App\Models\VerificationDocument;
+use App\Services\TutorPhotoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -110,6 +111,70 @@ class AdminController extends Controller
         );
 
         return back()->with('success', "Tutor {$tutor->full_name} status updated to {$request->status}.");
+    }
+
+    public function tutorPhotoPreview($id)
+    {
+        $tutor = TutorProfile::findOrFail($id);
+
+        abort_unless($tutor->photo_path && Storage::disk('local')->exists($tutor->photo_path), 404);
+
+        return Storage::disk('local')->response($tutor->photo_path, null, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function updatePhoto(Request $request, $id)
+    {
+        $request->validate([
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
+            'show_photo' => 'nullable|boolean',
+            'remove_photo' => 'nullable|boolean',
+        ]);
+
+        $tutor = TutorProfile::findOrFail($id);
+        $photoPath = $tutor->photo_path;
+        $actions = [];
+
+        if ($request->boolean('remove_photo')) {
+            TutorPhotoService::delete($photoPath);
+            $photoPath = null;
+            $actions[] = 'photo removed';
+        }
+
+        if ($request->hasFile('photo')) {
+            try {
+                $newPath = TutorPhotoService::store($request->file('photo'));
+            } catch (\RuntimeException $e) {
+                return back()->with('error', $e->getMessage());
+            }
+
+            TutorPhotoService::delete($photoPath);
+            $photoPath = $newPath;
+            $actions[] = 'photo uploaded';
+        }
+
+        $showPhoto = ! empty($photoPath) && $request->boolean('show_photo');
+        if ($showPhoto !== (bool) $tutor->show_photo) {
+            $actions[] = $showPhoto ? 'photo made public' : 'photo hidden from public';
+        }
+
+        $tutor->update([
+            'photo_path' => $photoPath,
+            'show_photo' => $showPhoto,
+        ]);
+
+        if ($actions !== []) {
+            AuditEvent::record(
+                'tutor_photo_updated',
+                'tutor_profile',
+                $tutor->id,
+                "Tutor {$tutor->tutor_code}: ".implode(', ', $actions).'.'
+            );
+        }
+
+        return back()->with('success', 'Tutor photo settings saved. Photo is '.($showPhoto ? 'visible on the public directory.' : 'hidden from the public.'));
     }
 
     public function downloadDocument($id)

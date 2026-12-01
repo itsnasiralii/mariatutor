@@ -550,6 +550,66 @@ class MariaTutorTest extends TestCase
         $this->assertDatabaseHas('catalog_items', ['kind' => 'class', 'name' => 'BS Honours']);
     }
 
+    public function test_admin_manages_tutor_photo_with_public_visibility_switch(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->admin()->create();
+        $tutorUser = User::factory()->tutor()->create();
+        $parent = User::factory()->parentRole()->create();
+        $tutor = TutorProfile::factory()->for($tutorUser, 'user')->approved()->create(['full_name' => 'Prof. Photo Test']);
+        $photoUrl = "/tutors/photo/{$tutor->tutor_code}";
+
+        // Only admins may upload; tutor and parent get 403
+        $image = UploadedFile::fake()->image('face.png', 800, 600);
+        $this->actingAs($tutorUser)->post("/admin/tutors/{$tutor->id}/photo", ['photo' => $image])->assertStatus(403);
+        $this->actingAs($parent)->post("/admin/tutors/{$tutor->id}/photo", ['photo' => $image])->assertStatus(403);
+
+        // Non-image upload rejected
+        $this->actingAs($admin)->post("/admin/tutors/{$tutor->id}/photo", [
+            'photo' => UploadedFile::fake()->create('evil.php', 10, 'text/x-php'),
+        ])->assertSessionHasErrors('photo');
+
+        // Upload with show switch OFF: stored but hidden from the public
+        $this->actingAs($admin)->post("/admin/tutors/{$tutor->id}/photo", [
+            'photo' => UploadedFile::fake()->image('face.png', 800, 600),
+        ])->assertSessionHas('success');
+
+        $tutor->refresh();
+        $this->assertNotNull($tutor->photo_path);
+        $this->assertFalse($tutor->show_photo);
+        Storage::disk('local')->assertExists($tutor->photo_path);
+
+        $this->get($photoUrl)->assertStatus(404);
+        $this->get('/explore-tutors')->assertStatus(200)->assertDontSee($photoUrl);
+        $this->actingAs($admin)->get("/admin/tutors/{$tutor->id}/photo")->assertStatus(200);
+        $this->actingAs($parent)->get("/admin/tutors/{$tutor->id}/photo")->assertStatus(403);
+
+        // Switch ON: public directory shows the photo
+        $this->actingAs($admin)->post("/admin/tutors/{$tutor->id}/photo", ['show_photo' => '1'])->assertSessionHas('success');
+        $this->post('/logout');
+
+        $this->get($photoUrl)->assertStatus(200)->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/explore-tutors')->assertSee($photoUrl);
+
+        // Raw storage path is never leaked in public HTML
+        $this->get('/explore-tutors')->assertDontSee($tutor->fresh()->photo_path);
+
+        // Pending tutors never expose a photo even if switched on
+        $tutor->update(['verification_status' => 'Pending']);
+        $this->get($photoUrl)->assertStatus(404);
+        $tutor->update(['verification_status' => 'Approved']);
+
+        // Removing the photo deletes the file and hides it
+        $oldPath = $tutor->fresh()->photo_path;
+        $this->actingAs($admin)->post("/admin/tutors/{$tutor->id}/photo", ['remove_photo' => '1'])->assertSessionHas('success');
+        $this->assertNull($tutor->fresh()->photo_path);
+        $this->assertFalse($tutor->fresh()->show_photo);
+        Storage::disk('local')->assertMissing($oldPath);
+
+        $this->assertDatabaseHas('audit_events', ['action' => 'tutor_photo_updated', 'resource_id' => (string) $tutor->id]);
+    }
+
     public function test_seeder_and_rehash_identifiers_command(): void
     {
         $this->seed(DatabaseSeeder::class);
