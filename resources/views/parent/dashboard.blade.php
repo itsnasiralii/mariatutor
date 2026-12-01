@@ -69,6 +69,7 @@
           <th>Matching Status</th>
           <th>Assigned Tutor</th>
           <th>Submitted</th>
+          <th>Your Review</th>
         </tr>
       </thead>
       <tbody>
@@ -107,10 +108,40 @@
             <td class="muted" style="font-size: 0.82rem;">
               {{ $req->created_at->format('M d, Y') }}
             </td>
+            <td>
+              @if($req->review)
+                @include('partials.rating_stars', ['rating' => $req->review->rating])
+                <div style="margin-top:4px;">
+                  <span class="badge {{ $req->review->status === 'Approved' ? 'green' : ($req->review->status === 'Rejected' ? 'red' : 'orange') }}">
+                    {{ $req->review->status === 'Pending' ? 'Awaiting approval' : $req->review->status }}
+                  </span>
+                </div>
+              @elseif($req->selected_tutor_id && in_array($req->status, \App\Models\Review::REVIEWABLE_REQUEST_STATUSES, true))
+                <details>
+                  <summary class="btn btn-sm btn-secondary" style="cursor:pointer;"><span aria-hidden="true">⭐</span> Rate tutor</summary>
+                  <form method="POST" action="{{ route('parent.review_submit', $req->id) }}" style="margin-top:10px; min-width:240px;">
+                    @csrf
+                    <label for="rating-{{ $req->id }}">Your rating</label>
+                    <select id="rating-{{ $req->id }}" name="rating" required style="margin-bottom:8px;">
+                      <option value="5">★★★★★ Excellent</option>
+                      <option value="4">★★★★☆ Good</option>
+                      <option value="3">★★★☆☆ Average</option>
+                      <option value="2">★★☆☆☆ Poor</option>
+                      <option value="1">★☆☆☆☆ Very poor</option>
+                    </select>
+                    <label for="review-body-{{ $req->id }}">Comment (optional)</label>
+                    <textarea id="review-body-{{ $req->id }}" name="body" rows="3" maxlength="500" placeholder="Punctuality, teaching style, results... (no phone numbers)" style="margin-bottom:8px;"></textarea>
+                    <button type="submit" class="btn btn-sm btn-primary">Submit Review</button>
+                  </form>
+                </details>
+              @else
+                <span class="muted" style="font-size:0.8rem;">After placement</span>
+              @endif
+            </td>
           </tr>
         @empty
           <tr>
-            <td colspan="6" class="empty">
+            <td colspan="7" class="empty">
               You have not submitted any tuition requests yet.
               <div style="margin-top: 12px;">
                 <a href="{{ route('parent.request_new') }}" class="btn btn-primary btn-sm"><span aria-hidden="true">➕</span> Request a Tutor Now</a>

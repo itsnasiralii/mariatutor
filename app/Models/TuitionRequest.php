@@ -72,6 +72,11 @@ class TuitionRequest extends Model
         return $this->belongsTo(TutorProfile::class, 'selected_tutor_id');
     }
 
+    public function review()
+    {
+        return $this->hasOne(Review::class, 'request_id');
+    }
+
     public function exposures()
     {
         return $this->hasMany(OpportunityExposure::class, 'request_id');

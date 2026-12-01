@@ -881,6 +881,35 @@ input[type=checkbox] { width: auto; }
   line-height: 1.55;
 }
 
+/* Ratings & Reviews */
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+.rating .stars {
+  color: #f59e0b;
+  letter-spacing: 1px;
+  font-size: 1rem;
+}
+.review-quote {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid #c7d2fe;
+  background: #f8fafc;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: 0.82rem;
+  color: #475569;
+  font-style: italic;
+}
+.review-quote footer {
+  margin-top: 4px;
+  font-style: normal;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
 /* Notices */
 .notice {
   background: #eff6ff;

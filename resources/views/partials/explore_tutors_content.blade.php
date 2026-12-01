@@ -93,6 +93,8 @@
         <p style="font-size:0.86rem; color:#475569; margin-bottom:10px;"><strong><span aria-hidden="true">🎓</span> Qualification:</strong> {{ $tutor->qualification ?: 'Credentials Reviewed' }}</p>
         <p style="font-size:0.86rem; color:#475569; margin-bottom:12px;"><strong><span aria-hidden="true">💼</span> Experience:</strong> {{ $tutor->experience ?: 'Experienced tutor' }}</p>
 
+        @include('partials.tutor_rating_summary', ['tutor' => $tutor])
+
         @if($tutor->expected_fee_min)
           <p style="font-size:0.86rem; color:#15803d; font-weight:700; margin-bottom:12px;">
             <span aria-hidden="true">💰</span> Expected Fee: PKR {{ number_format($tutor->expected_fee_min) }} – {{ number_format($tutor->expected_fee_max) }} / month

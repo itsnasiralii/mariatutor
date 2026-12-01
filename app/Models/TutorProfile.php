@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -71,6 +72,22 @@ class TutorProfile extends Model
     public function reviews()
     {
         return $this->hasMany(Review::class, 'tutor_id');
+    }
+
+    public function latestApprovedReview()
+    {
+        return $this->hasOne(Review::class, 'tutor_id')->ofMany(
+            ['id' => 'max'],
+            fn ($query) => $query->where('status', Review::STATUS_APPROVED)
+        );
+    }
+
+    public function scopeWithRatingSummary(Builder $query): Builder
+    {
+        return $query
+            ->withCount(['reviews as approved_reviews_count' => fn ($q) => $q->where('status', Review::STATUS_APPROVED)])
+            ->withAvg(['reviews as approved_reviews_avg' => fn ($q) => $q->where('status', Review::STATUS_APPROVED)], 'rating')
+            ->with('latestApprovedReview');
     }
 
     public function exposures()

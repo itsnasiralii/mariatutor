@@ -121,6 +121,9 @@
         <a href="{{ route('admin.tutors') }}" class="{{ request()->routeIs('admin.tutors*', 'admin.tutor_*') ? 'active' : '' }}">
           <span class="nav-icon" aria-hidden="true">🎓</span> Tutors Verification
         </a>
+        <a href="{{ route('admin.reviews') }}" class="{{ request()->routeIs('admin.review*') ? 'active' : '' }}">
+          <span class="nav-icon" aria-hidden="true">⭐</span> Reviews Moderation
+        </a>
         <a href="{{ route('contract') }}" class="{{ request()->routeIs('contract') ? 'active' : '' }}">
           <span class="nav-icon" aria-hidden="true">📜</span> Safeguarding &amp; Contract
         </a>

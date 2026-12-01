@@ -42,7 +42,13 @@ class TutorController extends Controller
 
         $documents = $profile->documents()->orderBy('created_at', 'desc')->get();
 
-        return view('tutor.dashboard', compact('user', 'profile', 'exposures', 'documents', 'stats'));
+        $approvedReviews = $profile->reviews()->where('status', 'Approved');
+        $ratingSummary = [
+            'count' => (clone $approvedReviews)->count(),
+            'avg' => round((float) (clone $approvedReviews)->avg('rating'), 1),
+        ];
+
+        return view('tutor.dashboard', compact('user', 'profile', 'exposures', 'documents', 'stats', 'ratingSummary'));
     }
 
     public function expressInterest(Request $request, $id)

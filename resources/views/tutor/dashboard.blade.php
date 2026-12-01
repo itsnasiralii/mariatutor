@@ -41,6 +41,13 @@
     </div>
   </div>
   <div class="stat-card">
+    <div class="stat-icon orange" aria-hidden="true">⭐</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ ($ratingSummary['count'] ?? 0) > 0 ? number_format($ratingSummary['avg'], 1) : '—' }}</div>
+      <div class="stat-label">{{ $ratingSummary['count'] ?? 0 }} Approved {{ \Illuminate\Support\Str::plural('Review', $ratingSummary['count'] ?? 0) }}</div>
+    </div>
+  </div>
+  <div class="stat-card">
     <div class="stat-icon green" aria-hidden="true">🎓</div>
     <div class="stat-info">
       <div class="stat-value">{{ $profile->tutor_code }}</div>

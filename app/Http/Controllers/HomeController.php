@@ -52,6 +52,7 @@ class HomeController extends Controller
         $subjects = CatalogItem::where('kind', 'subject')->where('active', true)->orderBy('sort_order')->get();
 
         $query = TutorProfile::select(self::PUBLIC_TUTOR_COLUMNS)
+            ->withRatingSummary()
             ->with(['catalog:id,kind,name'])
             ->where('verification_status', VerificationStatus::Approved->value);
 
@@ -90,6 +91,7 @@ class HomeController extends Controller
         }
 
         $tutors = TutorProfile::select(self::PUBLIC_TUTOR_COLUMNS)
+            ->withRatingSummary()
             ->with(['catalog:id,kind,name'])
             ->where('verification_status', VerificationStatus::Approved->value)
             ->whereHas('catalog', function ($q) use ($matchedItem): void {

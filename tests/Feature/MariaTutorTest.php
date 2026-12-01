@@ -8,6 +8,7 @@ use App\Models\AuditEvent;
 use App\Models\CatalogItem;
 use App\Models\CommissionRule;
 use App\Models\OpportunityExposure;
+use App\Models\Review;
 use App\Models\SystemSetting;
 use App\Models\TuitionRequest;
 use App\Models\TutorProfile;
@@ -608,6 +609,104 @@ class MariaTutorTest extends TestCase
         Storage::disk('local')->assertMissing($oldPath);
 
         $this->assertDatabaseHas('audit_events', ['action' => 'tutor_photo_updated', 'resource_id' => (string) $tutor->id]);
+    }
+
+    public function test_parent_reviews_are_moderated_before_appearing_publicly(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $parent = User::factory()->parentRole()->create(['name' => 'Secret Parent Name']);
+        $otherParent = User::factory()->parentRole()->create();
+        $tutor = TutorProfile::factory()->approved()->create(['full_name' => 'Prof. Rated Tutor']);
+
+        $matching = TuitionRequest::factory()->create([
+            'parent_user_id' => $parent->id,
+            'selected_tutor_id' => $tutor->id,
+            'status' => 'Matching',
+        ]);
+        $placed = TuitionRequest::factory()->create([
+            'parent_user_id' => $parent->id,
+            'selected_tutor_id' => $tutor->id,
+            'status' => 'Placed',
+        ]);
+        $completed = TuitionRequest::factory()->create([
+            'parent_user_id' => $parent->id,
+            'selected_tutor_id' => $tutor->id,
+            'status' => 'Completed',
+        ]);
+
+        // Not reviewable before placement
+        $this->actingAs($parent)->post("/parent/requests/{$matching->id}/review", ['rating' => 5])
+            ->assertSessionHas('error');
+
+        // Another parent cannot review someone else's request
+        $this->actingAs($otherParent)->post("/parent/requests/{$placed->id}/review", ['rating' => 5])
+            ->assertStatus(404);
+
+        // Validation: rating range and phone numbers in the comment
+        $this->actingAs($parent)->post("/parent/requests/{$placed->id}/review", ['rating' => 6])
+            ->assertSessionHasErrors('rating');
+        $this->actingAs($parent)->post("/parent/requests/{$placed->id}/review", [
+            'rating' => 5,
+            'body' => 'Call him on 0300-1234567 directly',
+        ])->assertSessionHasErrors('body');
+        $this->assertSame(0, Review::count());
+
+        // Valid reviews on placed + completed requests
+        $this->actingAs($parent)->post("/parent/requests/{$placed->id}/review", [
+            'rating' => 5,
+            'body' => 'Very punctual and explains concepts clearly.',
+        ])->assertSessionHas('success');
+        $this->actingAs($parent)->post("/parent/requests/{$completed->id}/review", [
+            'rating' => 4,
+            'body' => 'Good progress in Physics.',
+        ])->assertSessionHas('success');
+
+        // Only one review per request
+        $this->actingAs($parent)->post("/parent/requests/{$placed->id}/review", ['rating' => 1])
+            ->assertSessionHas('error');
+        $this->assertSame(2, Review::count());
+
+        // Pending reviews are NOT public; parent sees awaiting status
+        $this->get('/explore-tutors')->assertSee('No reviews yet')->assertDontSee('Very punctual');
+        $this->actingAs($parent)->get('/parent/dashboard')->assertSee('Awaiting approval');
+
+        // Only admins can moderate
+        $firstReview = Review::where('request_id', $placed->id)->firstOrFail();
+        $secondReview = Review::where('request_id', $completed->id)->firstOrFail();
+        $this->actingAs($parent)->post("/admin/reviews/{$firstReview->id}/moderate", ['decision' => 'Approved'])->assertStatus(403);
+        $this->actingAs($parent)->get('/admin/reviews')->assertStatus(403);
+
+        $this->actingAs($admin)->get('/admin/reviews')
+            ->assertStatus(200)
+            ->assertSee('Very punctual');
+        $this->actingAs($admin)->post("/admin/reviews/{$firstReview->id}/moderate", ['decision' => 'Hacked'])
+            ->assertSessionHasErrors('decision');
+
+        // Approve both -> public average + latest quote, parent identity hidden
+        $this->actingAs($admin)->post("/admin/reviews/{$firstReview->id}/moderate", ['decision' => 'Approved'])->assertSessionHas('success');
+        $this->actingAs($admin)->post("/admin/reviews/{$secondReview->id}/moderate", ['decision' => 'Approved'])->assertSessionHas('success');
+        $this->assertSame($admin->id, $firstReview->fresh()->moderator_id);
+        $this->post('/logout');
+
+        $this->get('/explore-tutors')
+            ->assertStatus(200)
+            ->assertSee('4.5')
+            ->assertSee('2 reviews')
+            ->assertSee('Good progress in Physics.')
+            ->assertSee('Verified parent')
+            ->assertDontSee('Secret Parent Name');
+
+        // Rejecting removes it from the public rating
+        $this->actingAs($admin)->post("/admin/reviews/{$secondReview->id}/moderate", ['decision' => 'Rejected'])->assertSessionHas('success');
+        $this->post('/logout');
+
+        $this->get('/explore-tutors')
+            ->assertSee('5.0')
+            ->assertSee('1 review')
+            ->assertDontSee('Good progress in Physics.');
+
+        $this->assertDatabaseHas('audit_events', ['action' => 'review_submitted']);
+        $this->assertDatabaseHas('audit_events', ['action' => 'review_moderated', 'resource_id' => (string) $secondReview->id]);
     }
 
     public function test_seeder_and_rehash_identifiers_command(): void

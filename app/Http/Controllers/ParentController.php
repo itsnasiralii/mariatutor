@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Enums\VerificationStatus;
 use App\Models\AreaAdjacency;
+use App\Models\AuditEvent;
 use App\Models\CatalogItem;
 use App\Models\OpportunityExposure;
+use App\Models\Review;
 use App\Models\TuitionRequest;
 use App\Models\TutorProfile;
 use App\Services\SecurityService;
@@ -35,7 +37,7 @@ class ParentController extends Controller
             'completed' => (int) ($counts->completed_count ?? 0),
         ];
 
-        $requests = TuitionRequest::with(['area', 'subject', 'schoolClass', 'mode', 'selectedTutor.user'])
+        $requests = TuitionRequest::with(['area', 'subject', 'schoolClass', 'mode', 'selectedTutor.user', 'review'])
             ->where('parent_user_id', $user->id)
             ->orderBy('created_at', 'desc')
             ->paginate(15);
@@ -58,6 +60,47 @@ class ParentController extends Controller
         }
 
         return view('parent.request_form', compact('areas', 'subjects', 'classes', 'modes', 'preferredTutor'));
+    }
+
+    public function submitReview(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'rating' => 'required|integer|between:1,5',
+            'body' => ['nullable', 'string', 'max:500', 'not_regex:/\d{7,}/'],
+        ], [
+            'body.not_regex' => 'Please do not include phone numbers in your review.',
+        ]);
+
+        $tuitionRequest = TuitionRequest::where('parent_user_id', Auth::id())->findOrFail($id);
+
+        if (! $tuitionRequest->selected_tutor_id
+            || ! in_array($tuitionRequest->status, Review::REVIEWABLE_REQUEST_STATUSES, true)) {
+            return back()->with('error', 'You can review a tutor only after your request is placed with that tutor.');
+        }
+
+        $review = Review::firstOrCreate(
+            ['request_id' => $tuitionRequest->id],
+            [
+                'tutor_id' => $tuitionRequest->selected_tutor_id,
+                'parent_user_id' => Auth::id(),
+                'rating' => (int) $validated['rating'],
+                'body' => isset($validated['body']) ? trim($validated['body']) : null,
+                'status' => Review::STATUS_PENDING,
+            ]
+        );
+
+        if (! $review->wasRecentlyCreated) {
+            return back()->with('error', 'You have already reviewed this tutor for this request.');
+        }
+
+        AuditEvent::record(
+            'review_submitted',
+            'review',
+            $review->id,
+            "Parent submitted a {$review->rating}-star review for tutor #{$review->tutor_id} on {$tuitionRequest->public_ref}."
+        );
+
+        return back()->with('success', 'Thank you! Your review was submitted and will appear publicly after admin approval.');
     }
 
     public function submitRequest(Request $request)

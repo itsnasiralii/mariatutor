@@ -37,6 +37,7 @@ Route::middleware(['auth', 'role:parent'])->prefix('parent')->name('parent.')->g
     Route::get('/dashboard', [ParentController::class, 'dashboard'])->name('dashboard');
     Route::get('/requests/new', [ParentController::class, 'showRequestForm'])->name('request_new');
     Route::post('/requests/new', [ParentController::class, 'submitRequest'])->name('request_submit');
+    Route::post('/requests/{id}/review', [ParentController::class, 'submitReview'])->name('review_submit')->middleware('throttle:10,1');
 });
 
 // Tutor Protected Routes
@@ -57,6 +58,8 @@ Route::middleware(['auth', 'role:admin,super_admin'])->prefix('admin')->name('ad
     Route::get('/tutors/{id}/photo', [AdminController::class, 'tutorPhotoPreview'])->name('tutor_photo');
     Route::post('/tutors/{id}/photo', [AdminController::class, 'updatePhoto'])->name('tutor_photo_update');
     Route::get('/documents/{id}/download', [AdminController::class, 'downloadDocument'])->name('document_download');
+    Route::get('/reviews', [AdminController::class, 'reviews'])->name('reviews');
+    Route::post('/reviews/{id}/moderate', [AdminController::class, 'moderateReview'])->name('review_moderate');
     Route::get('/requests', [AdminController::class, 'requests'])->name('requests');
     Route::get('/requests/{id}', [AdminController::class, 'requestDetail'])->name('request_detail');
     Route::post('/requests/{id}/assign', [AdminController::class, 'assignTutor'])->name('request_assign');

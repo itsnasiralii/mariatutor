@@ -6,6 +6,7 @@ use App\Enums\VerificationStatus;
 use App\Models\AuditEvent;
 use App\Models\CommissionRule;
 use App\Models\LeadEvent;
+use App\Models\Review;
 use App\Models\TuitionRequest;
 use App\Models\TutorProfile;
 use App\Models\User;
@@ -111,6 +112,47 @@ class AdminController extends Controller
         );
 
         return back()->with('success', "Tutor {$tutor->full_name} status updated to {$request->status}.");
+    }
+
+    public function reviews(Request $request)
+    {
+        $status = (string) $request->input('status', Review::STATUS_PENDING);
+        $allowed = [Review::STATUS_PENDING, Review::STATUS_APPROVED, Review::STATUS_REJECTED, 'all'];
+        if (! in_array($status, $allowed, true)) {
+            $status = Review::STATUS_PENDING;
+        }
+
+        $query = Review::with(['tutor', 'parent.parentProfile', 'request'])->orderByDesc('created_at');
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        $reviews = $query->paginate(15)->withQueryString();
+        $pendingCount = Review::where('status', Review::STATUS_PENDING)->count();
+
+        return view('admin.reviews', compact('reviews', 'status', 'pendingCount'));
+    }
+
+    public function moderateReview(Request $request, $id)
+    {
+        $request->validate([
+            'decision' => ['required', Rule::in([Review::STATUS_APPROVED, Review::STATUS_REJECTED])],
+        ]);
+
+        $review = Review::findOrFail($id);
+        $review->update([
+            'status' => $request->decision,
+            'moderator_id' => Auth::id(),
+        ]);
+
+        AuditEvent::record(
+            'review_moderated',
+            'review',
+            $review->id,
+            "Review #{$review->id} for tutor #{$review->tutor_id} marked {$request->decision}."
+        );
+
+        return back()->with('success', "Review {$request->decision}.");
     }
 
     public function tutorPhotoPreview($id)
